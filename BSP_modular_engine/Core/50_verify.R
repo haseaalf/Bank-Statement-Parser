@@ -40,13 +40,26 @@ fix_order_by_chain <- function(t) {
   out
 }
 
+is_loan <- function(st) identical(st$meta$balance_type, "loan")
+
+#' Change of the printed balance caused by each row of `t`.
+#' Savings / current accounts: credit - debit.
+#' Loan accounts (meta$balance_type "loan"): the balance is the outstanding principal, so a
+#' debit (drawdown) raises it and a credit (repayment) lowers it; rows that are not principal
+#' (interest, fees: txns$principal FALSE) leave it unchanged.
+balance_effect <- function(st, t = st$txns) {
+  if (!is_loan(st)) return(t$credit - t$debit)
+  p <- if ("principal" %in% names(t)) t$principal else rep(TRUE, nrow(t))
+  ifelse(p, t$debit - t$credit, 0)
+}
+
 #' Opening balance: stated in the PDF, else derived from the first row's balance
 opening_balance <- function(st) {
   if (!is.na(st$stated$opening)) return(list(value = st$stated$opening, source = "stated"))
   t <- st$txns
   first_bal <- which(!is.na(t$balance))[1]
   if (is.na(first_bal)) return(list(value = NA_real_, source = "missing"))
-  v <- t$balance[first_bal] - sum(t$credit[seq_len(first_bal)]) + sum(t$debit[seq_len(first_bal)])
+  v <- t$balance[first_bal] - sum(balance_effect(st)[seq_len(first_bal)])
   list(value = round(v, 2), source = "derived")
 }
 
@@ -57,9 +70,10 @@ complete_balances <- function(st) {
   t <- st$txns
   t$balance_source <- ifelse(is.na(t$balance), "derived", "stated")
   ob <- opening_balance(st)
+  eff <- balance_effect(st)
   prev <- ob$value
   for (i in seq_len(nrow(t))) {
-    if (is.na(t$balance[i]) && !is.na(prev)) t$balance[i] <- round(prev - t$debit[i] + t$credit[i], 2)
+    if (is.na(t$balance[i]) && !is.na(prev)) t$balance[i] <- round(prev + eff[i], 2)
     prev <- t$balance[i]
   }
   st$txns <- t
@@ -90,6 +104,13 @@ verify_statement <- function(st, tol = 0.01) {
                      paste0("Saldo awal tidak tercantum di PDF; dihitung dari baris pertama = ", fmt_num(ob$value)))
   }
 
+  loan <- is_loan(st)
+  eff <- balance_effect(st)
+  if (loan) {
+    f <- add_finding(f, NA, "loan", "INFO",
+                     "Rekening pinjaman: saldo = saldo pokok; bunga/denda/biaya tidak mengubah saldo")
+  }
+
   # 1. Row level --------------------------------------------------------------
   prev <- ob$value
   for (i in seq_len(n)) {
@@ -105,7 +126,7 @@ verify_statement <- function(st, tol = 0.01) {
     if (is.na(t$balance[i])) {
       f <- add_finding(f, i, "balance", "ERROR", "Saldo tidak terbaca")
     } else if (!is.na(prev)) {
-      expected <- round(prev - t$debit[i] + t$credit[i], 2)
+      expected <- round(prev + eff[i], 2)
       if (abs(expected - t$balance[i]) > tol) {
         f <- add_finding(f, i, "running_balance", "ERROR",
                          paste0("Saldo tidak sesuai: seharusnya ", fmt_num(expected),
@@ -145,9 +166,10 @@ verify_statement <- function(st, tol = 0.01) {
   } else {
     f <- add_finding(f, NA, "closing", "INFO", "Saldo akhir tidak tercantum di PDF")
   }
-  if (!is.na(ob$value) && !is.na(last_bal) && abs(ob$value - sum_dr + sum_cr - last_bal) > tol) {
+  if (!is.na(ob$value) && !is.na(last_bal) && abs(ob$value + sum(eff) - last_bal) > tol) {
     f <- add_finding(f, NA, "balance_equation", "ERROR",
-                     "Saldo awal - total debit + total kredit tidak sama dengan saldo akhir")
+                     if (loan) "Saldo pokok awal + pencairan - angsuran pokok tidak sama dengan saldo pokok akhir"
+                     else "Saldo awal - total debit + total kredit tidak sama dengan saldo akhir")
   }
   if (!is.na(s$total_debit) && abs(s$total_debit - sum_dr) > tol) {
     f <- add_finding(f, NA, "total_debit", "ERROR",

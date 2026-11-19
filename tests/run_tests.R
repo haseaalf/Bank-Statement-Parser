@@ -265,5 +265,30 @@ if (!dir.exists(ita) || length(all_pdfs) == 0 || length(only) > 0) {
   check(ncol(x) >= 5 && any(grepl("PERINGATAN", x[[5]])), "warning tertulis di kolom E sheet rekening")
 }
 
+# ---- 7. Loan statements (balance = outstanding principal) -----------------------
+cat("\n[7] Rekening pinjaman\n")
+loan_dir <- file.path(repo, "other bank statement sample", "pinjaman sample")
+loan_pdfs <- sort(list.files(loan_dir, pattern = "BRISIM.*[.]pdf$", full.names = TRUE))
+if (length(loan_pdfs) == 0 || length(only) > 0) {
+  cat("  SKIP (folder 'pinjaman sample' tidak ada)\n")
+} else {
+  res_l <- lapply(loan_pdfs, run_file)
+  check(all(vapply(res_l, function(r) identical(r$bank$variant, "Laporan Transaksi Pinjaman"), TRUE)) &&
+          all(vapply(loan_pdfs, function(p) score_banks(read_statement_pdf(p))$score[2] < DETECT_MIN_SCORE, TRUE)),
+        paste(length(loan_pdfs), "file terdeteksi BRI Laporan Transaksi Pinjaman, tidak ambigu"))
+  check(all(vapply(res_l, function(r) r$ver$status == "OK", TRUE)), "semua file pinjaman verifikasi OK")
+  items_l <- lapply(seq_along(res_l), function(i) list(file_name = basename(loan_pdfs[i]), st = res_l[[i]]$st))
+  cons_l <- consolidate_statements(items_l)
+  check(!any(cons_l$findings$severity == "ERROR") && verify_statement(cons_l$st)$status == "OK",
+        "gabungan pinjaman OK dan saldo pokok bersambung")
+  rc_l <- build_recap(lapply(seq_along(res_l), function(i)
+    list(ok = TRUE, bank = res_l[[i]]$bank, st = res_l[[i]]$st, file_path = loan_pdfs[i])))
+  check(!any(nzchar(rc_l$accounts[[1]]$table$warning)), "rekap pinjaman tanpa warning saldo")
+  # an interest row that would move the principal must be caught
+  bad <- res_l[[length(res_l)]]$st
+  bad$txns$principal[1] <- TRUE
+  check(verify_statement(bad)$status == "ERROR", "baris bunga yang mengubah saldo pokok ditandai ERROR")
+}
+
 cat("\n", if (failures == 0) "SEMUA TES LULUS" else paste(failures, "TES GAGAL"), "\n")
 quit(status = if (failures == 0) 0 else 1)
