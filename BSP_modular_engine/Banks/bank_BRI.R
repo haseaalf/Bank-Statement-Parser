@@ -5,6 +5,8 @@
 #'              Total Credit, Closing Balance
 
 bri_detect <- function(doc) {
+  # loan statements share the "Laporan Transaksi Finansial" title: see bank_BRI_Pinjaman.R
+  if (keyword_score(doc_all_text(doc), character(), required = "TRANSAKSI PINJAMAN") > 0) return(0)
   keyword_score(doc_all_text(doc),
                 c("LAPORAN TRANSAKSI FINANSIAL", "STATEMENT OF FINANCIAL TRANSACTION",
                   "BRISIM", "Teller", "Unit Kerja", "BANK BRI"),

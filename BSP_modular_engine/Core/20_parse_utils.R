@@ -135,12 +135,14 @@ new_txns <- function() {
 #'
 #' @param txns    data.frame(date, description, debit, credit, balance[, page]);
 #'                balance may be NA where the PDF does not print it
-#' @param meta    list(account_no, account_name, currency, period_start, period_end)
+#' @param meta    list(account_no, account_name, currency, period_start, period_end, balance_type)
+#'                balance_type "deposit" (default) or "loan": see balance_effect()
 #' @param stated  list(opening, closing, total_debit, total_credit, n_debit, n_credit)
 #'                (NA where the PDF does not show the figure)
 new_statement <- function(txns, meta = list(), stated = list()) {
   meta_default <- list(account_no = NA_character_, account_name = NA_character_,
-                       currency = "IDR", period_start = as.Date(NA), period_end = as.Date(NA))
+                       currency = "IDR", period_start = as.Date(NA), period_end = as.Date(NA),
+                       balance_type = "deposit")
   stated_default <- list(opening = NA_real_, closing = NA_real_,
                          total_debit = NA_real_, total_credit = NA_real_,
                          n_debit = NA_integer_, n_credit = NA_integer_)

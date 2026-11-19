@@ -52,6 +52,7 @@ aplikasi ditutup, jadi unduh dulu hasil yang diperlukan.
 | Kode | Bank | Format |
 |---|---|---|
 | BRI | Bank Rakyat Indonesia | Laporan Transaksi Finansial (BRISIM) |
+| BRI | Bank Rakyat Indonesia | Laporan Transaksi Pinjaman (BRISIM), rekening pinjaman - kolom Saldo berisi saldo pokok |
 | BCA | Bank Central Asia | e-Statement Rekening Giro |
 | BNI | Bank Negara Indonesia | Account Statement |
 | BNI | Bank Negara Indonesia | Laporan Mutasi Rekening (BNI mobile), PDF berpassword - isi kolom Password |
@@ -62,6 +63,10 @@ aplikasi ditutup, jadi unduh dulu hasil yang diperlukan.
 | MAYBANK | Maybank Indonesia | Cash Management Account Report |
 | BPD_DIY | BPD DIY | Rekening Koran |
 | BPR_NATASHA | BPR Natasha Bintang Anugrah | Rekening Koran Tabungan |
+
+Rekening pinjaman: kolom Debet berisi pencairan serta tagihan bunga/biaya, kolom Kredit berisi
+pembayaran. Verifikasi saldo hanya menghitung pencairan dan angsuran pokok, karena bunga, denda,
+dan biaya tidak mengubah saldo pokok.
 
 ## Arti status verifikasi
 

@@ -22,6 +22,8 @@ recap_account <- function(items, months, tol = 0.01) {
   kept <- kept[order(vapply(kept, function(x) as.numeric(statement_start(x$st)), 0))]
   t <- cons$st$txns
   t_month <- month_key(t$date)
+  eff <- balance_effect(cons$st)
+  loan <- is_loan(cons$st)
 
   # which statement covers each month (first one wins)
   cover <- setNames(rep(NA_integer_, length(months)), months)
@@ -72,9 +74,10 @@ recap_account <- function(items, months, tol = 0.01) {
     credit <- round(sum(t$credit[sel]), 2)
     saldo <- if (length(sel) > 0) t$balance[max(sel)] else prev
     if (!is.na(prev) && !is.na(saldo)) {
-      expected <- round(prev + credit - debit, 2)
+      expected <- round(prev + sum(eff[sel]), 2)
       if (abs(expected - saldo) > tol) {
-        add_warn(m, paste0("Saldo bulan lalu + kredit - debit = ", fmt_num(expected), ", saldo akhir = ",
+        add_warn(m, paste0(if (loan) "Saldo pokok bulan lalu + mutasi pokok = " else "Saldo bulan lalu + kredit - debit = ",
+                           fmt_num(expected), ", saldo akhir = ",
                            fmt_num(saldo), " (selisih ", fmt_num(saldo - expected), ")"))
       }
     }
