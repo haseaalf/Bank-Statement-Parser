@@ -1,7 +1,10 @@
 #' Bank Mandiri - Account Statement (Kopra by Mandiri / Mandiri Cash Management)
 #'
-#' Row layout : the line holding Debit / Credit / Balance is the anchor; date
-#'              ("13 Mar 2026," + time) and Remark lines sit above and below it.
+#' Row layout : the line holding the Balance is the anchor; date ("13 Mar 2026," + time)
+#'              and Remark lines sit above and below it. Large amounts are sometimes
+#'              printed a few points above the Balance (own text line), so amounts are
+#'              taken from lines within AMOUNT_DY of the anchor and assigned to a column
+#'              by their right edge (amounts are right-aligned under the headers).
 #' Summary    : Opening / Closing Balance, No. of Debit / Credit, Total Amount
 #'              Debited / Credited
 
@@ -46,10 +49,16 @@ mandiri_parse <- function(doc) {
   remark_x <- th$x[th$text == "Remark"] - 5
   ref_x <- th$x[th$text == "Reference"] - 5
 
-  is_anchor <- vapply(body$line_id, function(id) {
-    w <- line_words(doc, id)
-    sum(is_amount(w$text) & w$x > ref_x) >= 3
-  }, logical(1))
+  # column cut points between the right edges of the Debit / Credit / Balance headers
+  hx2 <- function(t) th$x2[th$text == t][1]
+  cut_dc <- (hx2("Debit") + hx2("Credit")) / 2
+  cut_cb <- (hx2("Credit") + hx2("Balance")) / 2
+  AMOUNT_DY <- 7
+  # amounts always carry 2 decimals; bare numbers in the Reference column (invoice or reference codes) are not amounts
+  is_amt <- function(x) is_amount(x) & grepl("[.,]\\d{2}$", x)
+  amounts <- function(id) { w <- line_words(doc, id); w[is_amt(w$text) & w$x > ref_x, ] }
+
+  is_anchor <- vapply(body$line_id, function(id) any(amounts(id)$x2 >= cut_cb), logical(1))
   anchors <- body[is_anchor, ]
   owner <- nearest_anchor(body, anchors)
 
@@ -64,13 +73,31 @@ mandiri_parse <- function(doc) {
       if (length(r)) remark <- c(remark, paste(r, collapse = " "))
     }
     aw <- line_words(doc, anchors$line_id[a])
-    amt <- tail(which(is_amount(aw$text) & aw$x > ref_x), 3)
-    v <- parse_amount(aw$text[amt])
-    refs <- aw$text[aw$x >= ref_x & !(seq_len(nrow(aw)) %in% amt) & aw$text != "-"]
+    near <- body$line_id[body$page == anchors$page[a] & abs(body$y - anchors$y[a]) <= AMOUNT_DY &
+                           (!is_anchor | body$line_id == anchors$line_id[a])]
+    am <- do.call(rbind, lapply(near, amounts))
+    col <- function(lo, hi) parse_amount(am$text[am$x2 >= lo & am$x2 < hi][1])
+    refs <- aw$text[aw$x >= ref_x & !is_amt(aw$text) & aw$text != "-"]
     list(date = parse_text_date(paste(date_txt, collapse = " ")),
-         desc = c(remark, refs), debit = v[1], credit = v[2], balance = v[3],
-         page = anchors$page[a])
+         desc = c(remark, refs), debit = col(-Inf, cut_dc), credit = col(cut_dc, cut_cb),
+         balance = col(cut_cb, Inf), page = anchors$page[a])
   })
+
+  # Remark lines printed above the table header of the next page continue the last row of
+  # the previous page (the page banner "Account Statement / Created ..." sits left of remark_x)
+  row_page <- vapply(rows, function(r) as.numeric(r$page), 0)
+  for (p in setdiff(seq_len(doc$n_pages), 1)) {
+    pl <- L[L$page == p, ]
+    h <- which(grepl("^Posting Date.*Balance", pl$text))[1]
+    last <- max(c(0, which(row_page < p)))
+    if (is.na(h) || h == 1 || last == 0) next
+    for (id in pl$line_id[seq_len(h - 1)]) {
+      w <- line_words(doc, id)
+      if (nrow(w) > 0 && all(w$x >= remark_x)) {
+        rows[[last]]$desc <- c(rows[[last]]$desc, paste(w$text[w$text != "-"], collapse = " "))
+      }
+    }
+  }
 
   new_statement(rows_to_txns(rows), meta, stated)
 }
