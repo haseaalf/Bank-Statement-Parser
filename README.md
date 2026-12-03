@@ -53,7 +53,7 @@ aplikasi ditutup, jadi unduh dulu hasil yang diperlukan.
 |---|---|---|
 | BRI | Bank Rakyat Indonesia | Laporan Transaksi Finansial (BRISIM) |
 | BRI | Bank Rakyat Indonesia | Laporan Transaksi Pinjaman (BRISIM), rekening pinjaman - kolom Saldo berisi saldo pokok |
-| BCA | Bank Central Asia | e-Statement Rekening Giro |
+| BCA | Bank Central Asia | e-Statement / Laporan Mutasi Rekening (Giro, Tahapan), termasuk file gabungan beberapa bulan; PDF berpassword - isi kolom Password |
 | BNI | Bank Negara Indonesia | Account Statement |
 | BNI | Bank Negara Indonesia | Laporan Mutasi Rekening (BNI mobile), PDF berpassword - isi kolom Password |
 | MANDIRI | Bank Mandiri | Account Statement (Kopra) |
