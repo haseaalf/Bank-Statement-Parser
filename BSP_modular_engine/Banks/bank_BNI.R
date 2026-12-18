@@ -5,6 +5,10 @@
 #'              Every cell is vertically centred and spans several lines, so rows
 #'              are separated with the table rules drawn in the PDF.
 #'              Glyphs are drawn twice (handled by drop_ghost_words()).
+#'              Large amounts are sometimes printed a few points above the date line, leaving
+#'              only a fragment of the ghost copy (e.g. "0.00") on it, so amounts, DB/CR and
+#'              balance are taken from the cell's lines within BNI_AMOUNT_DY of the date line,
+#'              ignoring words that lie inside a wider amount.
 #' Summary    : "Ledger Balance:" (opening), "Ending Balance :", Total Debet / Credit
 #'              (count + amount)
 
@@ -13,6 +17,20 @@ bni_detect <- function(doc) {
                 c("Account Information", "ACCOUNT STATEMENT", "Posting Date", "Effective Date",
                   "Journal", "DB/CR", "Ledger Balance"),
                 required = "Effective Date.*Branch.*Journal")
+}
+
+BNI_AMOUNT_DY <- 8
+
+#' Amount in [x_from, x_to) among words `w`: fragments lying inside a wider amount are
+#' ghost leftovers and ignored; the widest remaining amount wins
+bni_pick_amount <- function(w, x_from, x_to) {
+  c <- w[w$x >= x_from & w$x < x_to & is_amount(w$text), ]
+  if (nrow(c) == 0) return(NA_real_)
+  inside <- vapply(seq_len(nrow(c)), function(i) {
+    any(c$width[-i] > c$width[i] & c$x[-i] <= c$x[i] + 1 & c$x2[-i] >= c$x2[i] - 1)
+  }, logical(1))
+  c <- c[!inside, ]
+  parse_amount(c$text[which.max(c$width)])
 }
 
 bni_parse <- function(doc) {
@@ -72,15 +90,15 @@ bni_parse <- function(doc) {
         next
       }
       aw <- line_words(doc, blk$line_id[blk$anchor][1])
-      a <- aw$text[aw$x >= amt_x & aw$x < drcr_x & is_amount(aw$text)]
-      mark <- aw$text[aw$x >= drcr_x & aw$x < bal_x]
-      b <- aw$text[aw$x >= bal_x & is_amount(aw$text)]
-      amount <- parse_amount(a[1])
+      ay <- blk$y[blk$anchor][1]
+      nw <- do.call(rbind, lapply(blk$line_id[abs(blk$y - ay) <= BNI_AMOUNT_DY], function(id) line_words(doc, id)))
+      amount <- bni_pick_amount(nw, amt_x, drcr_x)
+      mark <- nw$text[nw$x >= drcr_x & nw$x < bal_x]
       rows[[length(rows) + 1]] <- list(
         date = parse_num_date(aw$text[1]), desc = desc,
         debit = if (any(mark == "D")) amount else 0,
         credit = if (any(mark == "K")) amount else 0,
-        balance = if (length(b)) parse_amount(b[1]) else NA, page = p)
+        balance = bni_pick_amount(nw, bal_x, Inf), page = p)
     }
   }
 
