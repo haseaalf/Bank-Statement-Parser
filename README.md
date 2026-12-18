@@ -19,6 +19,7 @@ engine membaca semua script di foldernya, lalu hasilnya dibaca kembali oleh VBA.
 | BCA | Bank Central Asia | e-Statement / Laporan Mutasi Rekening (Giro, Tahapan), termasuk file gabungan beberapa bulan; PDF berpassword - isi kolom Password |
 | BNI | Bank Negara Indonesia | Account Statement |
 | BNI | Bank Negara Indonesia | Laporan Mutasi Rekening (BNI mobile), PDF berpassword - isi kolom Password |
+| BNI | Bank Negara Indonesia | Transaction Inquiry (BNIDirect) |
 | MANDIRI | Bank Mandiri | Account Statement (Kopra) |
 | MANDIRI | Bank Mandiri | e-Statement Tabungan (Livin'), PDF berpassword - isi kolom Password |
 | BSI | Bank Syariah Indonesia | Account Statement |
@@ -26,6 +27,8 @@ engine membaca semua script di foldernya, lalu hasilnya dibaca kembali oleh VBA.
 | MAYBANK | Maybank Indonesia | Cash Management Account Report |
 | BPD_DIY | BPD DIY | Rekening Koran |
 | BPR_NATASHA | BPR Natasha Bintang Anugrah | Rekening Koran Tabungan |
+| BTN | Bank Tabungan Negara | Account Statement (BTN Cash Management), cetakan browser maupun ekspor PDF |
+| BSN | Bank Syariah Nasional (eks BTN Syariah) | Rekening Koran Giro (form tanpa judul kolom; tidak memuat saldo akhir/total, diverifikasi dari saldo berjalan) |
 
 Rekening pinjaman: kolom Debet berisi pencairan serta tagihan bunga/biaya, kolom Kredit berisi
 pembayaran. Verifikasi saldo hanya menghitung pencairan dan angsuran pokok, karena bunga, denda,
