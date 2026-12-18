@@ -130,8 +130,16 @@ if (length(bca) == 0) {
         "hasil gabungan = statement asli")
 
   c2 <- consolidate_statements(list(list(file_name = "a.pdf", st = p1), list(file_name = "c.pdf", st = p3)))
-  check(any(c2$findings$check == "gap") && any(c2$findings$check == "continuity" & c2$findings$severity == "ERROR"),
-        "periode hilang terdeteksi (gap + saldo tidak bersambung)")
+  v2 <- verify_statement(c2$st)
+  check(any(c2$findings$check == "gap") && any(c2$findings$check == "continuity" & c2$findings$severity == "WARN") &&
+          !any(c2$findings$severity == "ERROR"),
+        "periode hilang terdeteksi (gap + saldo tidak bersambung sebagai WARN)")
+  check(v2$status == "WARN" && any(v2$findings$check == "restart") && !any(v2$findings$severity == "ERROR"),
+        "gabungan dengan periode hilang: saldo berjalan dimulai lagi, status WARN (bukan ERROR)")
+  p2b <- p2; p2b$opening$value <- p2$opening$value + 1000
+  c2b <- consolidate_statements(list(list(file_name = "a.pdf", st = p1), list(file_name = "b.pdf", st = p2b)))
+  check(any(c2b$findings$check == "continuity" & c2b$findings$severity == "ERROR"),
+        "periode berurutan dengan saldo tidak bersambung tetap ERROR")
 
   c3 <- consolidate_statements(list(list(file_name = "a.pdf", st = p1), list(file_name = "a copy.pdf", st = p1),
                                     list(file_name = "b.pdf", st = p2)))

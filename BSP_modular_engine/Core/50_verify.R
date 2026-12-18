@@ -112,8 +112,19 @@ verify_statement <- function(st, tol = 0.01) {
   }
 
   # 1. Row level --------------------------------------------------------------
+  # consolidated statements with a missing period restart the running balance there
+  # (txns$restart_opening, set by consolidate_statements); `jump` keeps the balance equation exact
+  restart <- if ("restart_opening" %in% names(t)) t$restart_opening else rep(NA_real_, n)
+  jump <- 0
   prev <- ob$value
   for (i in seq_len(n)) {
+    if (!is.na(restart[i]) && !is.na(prev) && abs(restart[i] - prev) > tol) {
+      f <- add_finding(f, i, "restart", "WARN",
+                       paste0("Periode sebelumnya tidak ada: saldo berjalan dimulai lagi dari saldo awal ",
+                              fmt_num(restart[i]), " (saldo terakhir sebelumnya ", fmt_num(prev), ")"))
+      jump <- jump + restart[i] - prev
+      prev <- restart[i]
+    }
     if (t$debit[i] < 0 || t$credit[i] < 0) {
       f <- add_finding(f, i, "amount", "ERROR", "Nilai debit/kredit negatif")
     }
@@ -166,7 +177,7 @@ verify_statement <- function(st, tol = 0.01) {
   } else {
     f <- add_finding(f, NA, "closing", "INFO", "Saldo akhir tidak tercantum di PDF")
   }
-  if (!is.na(ob$value) && !is.na(last_bal) && abs(ob$value + sum(eff) - last_bal) > tol) {
+  if (!is.na(ob$value) && !is.na(last_bal) && abs(ob$value + sum(eff) + jump - last_bal) > tol) {
     f <- add_finding(f, NA, "balance_equation", "ERROR",
                      if (loan) "Saldo pokok awal + pencairan - angsuran pokok tidak sama dengan saldo pokok akhir"
                      else "Saldo awal - total debit + total kredit tidak sama dengan saldo akhir")

@@ -49,28 +49,49 @@ consolidate_statements <- function(items, tol = 0.01) {
   items <- items[keep]
 
   # Continuity, gaps and overlaps between consecutive periods
+  restart <- rep(FALSE, length(items))
   for (i in seq_along(items)[-1]) {
     prev <- items[[i - 1]]; cur <- items[[i]]
     pe <- statement_end(prev$st); cs <- statement_start(cur$st)
+    gap <- FALSE
     if (!is.na(pe) && !is.na(cs)) {
       if (cs <= pe) add(cur$file_name, "overlap", "WARN",
                         paste0("Periode tumpang tindih dengan ", prev$file_name))
-      else if (cs > pe + 1) add(cur$file_name, "gap", "WARN",
-                                paste0("Ada periode yang hilang antara ", format(pe, "%d/%m/%Y"),
-                                       " dan ", format(cs, "%d/%m/%Y")))
+      else if (cs > pe + 1) {
+        gap <- TRUE
+        add(cur$file_name, "gap", "WARN",
+            paste0("Ada periode yang hilang antara ", format(pe, "%d/%m/%Y"), " dan ", format(cs, "%d/%m/%Y")))
+      }
     }
     prev_close <- tail(prev$st$txns$balance, 1)
     if (length(prev_close) == 0) prev_close <- prev$st$opening$value
     cur_open <- cur$st$opening$value
     if (!is.na(prev_close) && !is.na(cur_open) && abs(prev_close - cur_open) > tol) {
-      add(cur$file_name, "continuity", "ERROR",
-          paste0("Saldo awal ", fmt_num(cur_open), " tidak sama dengan saldo akhir periode sebelumnya ",
-                 fmt_num(prev_close), " (", prev$file_name, ")"))
+      msg <- paste0("Saldo awal ", fmt_num(cur_open), " tidak sama dengan saldo akhir periode sebelumnya ",
+                    fmt_num(prev_close), " (", prev$file_name, ")")
+      if (gap) {
+        # the missing period explains the difference: the running balance restarts at this opening
+        restart[i] <- TRUE
+        add(cur$file_name, "continuity", "WARN",
+            paste0(msg, " - karena ada periode yang hilang; saldo berjalan dimulai lagi dari saldo awal ini"))
+      } else {
+        add(cur$file_name, "continuity", "ERROR", msg)
+      }
     }
   }
 
   first <- items[[1]]$st; last <- items[[length(items)]]$st
-  txns <- do.call(rbind, lapply(items, function(x) x$st$txns))
+  # restart_opening: on the first row after a missing period, the opening the running balance restarts from
+  parts <- lapply(items, function(x) { t <- x$st$txns; t$restart_opening <- rep(NA_real_, nrow(t)); t })
+  pending <- FALSE
+  for (i in seq_along(items)) {
+    if (restart[i]) pending <- TRUE
+    if (pending && nrow(parts[[i]]) > 0) {
+      parts[[i]]$restart_opening[1] <- items[[i]]$st$opening$value
+      pending <- FALSE
+    }
+  }
+  txns <- do.call(rbind, parts)
   sum_or_na <- function(field) {
     v <- vapply(items, function(x) as.numeric(x$st$stated[[field]]), 0)
     if (any(is.na(v))) NA else sum(v)
